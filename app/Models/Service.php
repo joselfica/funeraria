@@ -100,13 +100,39 @@ class Service extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
-    // Scopes
+    /**
+     * Búsqueda insensible a tildes/mayúsculas y tolerante a formato de RUT,
+     * tanto para el cliente como para el fallecido asociados.
+     *
+     * - `code`: ILIKE directo (sin tildes posibles).
+     * - `client.name` / `deceased.full_name`: `unaccent(...) ILIKE unaccent(...)`.
+     * - `client.rut` / `deceased.rut`: ILIKE directo o comparación limpia
+     *   (sin puntos/guiones) usando `regexp_replace`.
+     */
     public function scopeSearch($query, string $term)
     {
-        return $query->where(function ($q) use ($term) {
+        $term = trim($term);
+        $cleanRutTerm = preg_replace('/[^0-9kK]/', '', $term);
+
+        return $query->where(function ($q) use ($term, $cleanRutTerm) {
             $q->where('code', 'ILIKE', "%{$term}%")
-              ->orWhereHas('client', fn ($c) => $c->where('name', 'ILIKE', "%{$term}%"))
-              ->orWhereHas('deceased', fn ($d) => $d->where('full_name', 'ILIKE', "%{$term}%"));
+              ->orWhereHas('client', function ($c) use ($term, $cleanRutTerm) {
+                  $c->whereRaw('unaccent(name) ILIKE unaccent(?)', ["%{$term}%"])
+                    ->orWhere('rut', 'ILIKE', "%{$term}%")
+                    ->orWhere('email', 'ILIKE', "%{$term}%");
+
+                  if ($cleanRutTerm !== '') {
+                      $c->orWhereRaw("regexp_replace(rut, '[^0-9kK]', '', 'g') ILIKE ?", ["%{$cleanRutTerm}%"]);
+                  }
+              })
+              ->orWhereHas('deceased', function ($d) use ($term, $cleanRutTerm) {
+                  $d->whereRaw('unaccent(full_name) ILIKE unaccent(?)', ["%{$term}%"])
+                    ->orWhere('rut', 'ILIKE', "%{$term}%");
+
+                  if ($cleanRutTerm !== '') {
+                      $d->orWhereRaw("regexp_replace(rut, '[^0-9kK]', '', 'g') ILIKE ?", ["%{$cleanRutTerm}%"]);
+                  }
+              });
         });
     }
 

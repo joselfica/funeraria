@@ -3,12 +3,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
-    ArrowLeft, Pencil, User, Cross, FileText, MapPin, Calendar, 
-    Info, Clock, HeartPulse, Lock
+    ArrowLeft, Pencil, User, Cross, FileText, MapPin, 
+    Info, Clock, HeartPulse, Lock, Flame
 } from 'lucide-react';
 
 interface Service {
     id: number;
+    uuid: string;
     code: string;
     status: string;
     scheduled_at: string;
@@ -31,6 +32,11 @@ interface Deceased {
     current_location: string | null;
     cemetery: string | null;
     niche_location: string | null;
+    publish_obituary: boolean;
+    obituary_until: string | null;
+    funeral_info: string | null;
+    epitaph: string | null;
+    candles_count: number;
     notes: string | null;
     age_at_death: number | null;
     services: Service[];
@@ -43,8 +49,6 @@ interface Props {
 }
 
 export default function DeceasedShow({ deceased }: Props) {
-    // Fechas sin hora (death_date, birth_date, etc.): se construyen en local
-    // para evitar el desfase UTC → Chile.
     const formatDate = (date: string | null) => {
         if (!date) return '—';
         const isoDate = date.length >= 10 ? date.slice(0, 10) : date;
@@ -55,8 +59,6 @@ export default function DeceasedShow({ deceased }: Props) {
         });
     };
 
-    // Timestamps con hora real (created_at, updated_at, scheduled_at):
-    // se respeta la zona horaria del navegador.
     const formatDateTime = (date: string | null) => {
         if (!date) return '—';
         return new Date(date).toLocaleDateString('es-CL', {
@@ -87,6 +89,12 @@ export default function DeceasedShow({ deceased }: Props) {
                                 <Badge variant="outline" className="text-xs font-normal">
                                     {getGenderLabel(deceased.gender)}
                                 </Badge>
+                                {deceased.publish_obituary && (
+                                    <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100 border-amber-300 text-xs">
+                                        <Flame className="h-3 w-3 mr-1 text-amber-600" />
+                                        Obituario ({deceased.candles_count ?? 0})
+                                    </Badge>
+                                )}
                             </h1>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted-foreground">
                                 <span className="font-mono">{deceased.uuid}</span>
@@ -149,6 +157,44 @@ export default function DeceasedShow({ deceased }: Props) {
                                         </dd>
                                     </div>
                                 </dl>
+                            </CardContent>
+                        </Card>
+
+                        {/* OBITUARIO PÚBLICO */}
+                        <Card className="shadow-sm">
+                            <CardHeader className="pb-3 bg-slate-50 dark:bg-slate-900/40 flex flex-row items-center justify-between space-y-0">
+                                <CardTitle className="text-base flex items-center gap-2">
+                                    <Flame className="h-5 w-5 text-rose-800" /> Obituario Público
+                                </CardTitle>
+                                <Badge variant={deceased.publish_obituary ? 'default' : 'secondary'}>
+                                    {deceased.publish_obituary ? 'Publicado en portada' : 'No publicado'}
+                                </Badge>
+                            </CardHeader>
+                            <CardContent className="pt-4">
+                                {deceased.publish_obituary ? (
+                                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                                        <div>
+                                            <dt className="text-muted-foreground text-xs">Visible hasta</dt>
+                                            <dd className="font-medium mt-0.5">{formatDate(deceased.obituary_until)}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-muted-foreground text-xs">Velitas encendidas</dt>
+                                            <dd className="font-semibold mt-0.5 text-amber-700">{deceased.candles_count ?? 0} velitas</dd>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <dt className="text-muted-foreground text-xs">Ceremonia / Funeral</dt>
+                                            <dd className="font-medium mt-0.5">{deceased.funeral_info || '—'}</dd>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <dt className="text-muted-foreground text-xs">Epitafio</dt>
+                                            <dd className="italic text-muted-foreground mt-0.5">{deceased.epitaph || '—'}</dd>
+                                        </div>
+                                    </dl>
+                                ) : (
+                                    <p className="text-xs text-muted-foreground italic">
+                                        Este registro no está publicado en el obituario de la portada web. Puedes activarlo desde “Editar”.
+                                    </p>
+                                )}
                             </CardContent>
                         </Card>
 

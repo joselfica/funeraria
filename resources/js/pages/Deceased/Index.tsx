@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -120,6 +121,8 @@ export default function DeceasedIndex({ deceased, filters, counts }: Props) {
     const [search, setSearch] = useState(filters.search || '');
     const status: Status = filters.status || 'all';
 
+    useDebouncedSearch('/deceased', search, { status });
+
     const go = (params: { search?: string; status?: Status }) => {
         router.get('/deceased', {
             search: params.search ?? search,
@@ -235,107 +238,107 @@ export default function DeceasedIndex({ deceased, filters, counts }: Props) {
                             className="w-full bg-white pl-9 dark:bg-slate-950"
                         />
                     </div>
-                    <Button type="submit" variant="secondary" className="w-full sm:w-auto">
-                        Buscar
-                    </Button>
                 </form>
 
-                {/* TARJETAS (móvil) */}
-                <div className="space-y-3 md:hidden">
-                    {deceased.data.length === 0 ? (
-                        <div className="rounded-lg border bg-card py-8 text-center text-muted-foreground">
-                            <Cross className="mx-auto mb-2 h-12 w-12 text-slate-300" />
-                            No hay registros de fallecidos
-                        </div>
-                    ) : (
-                        deceased.data.map((item) => (
-                            <div
-                                key={item.id}
-                                className={`space-y-3 rounded-xl border bg-card p-4 shadow-sm ${item.is_active ? '' : 'opacity-60'}`}
-                            >
-                                <div className="flex items-start gap-3">
-                                    {renderDate(item)}
-                                    <div className="min-w-0 flex-1">
-                                        <p className="break-words font-bold text-slate-800 dark:text-slate-100">{item.full_name}</p>
-                                        <p className="mt-0.5 font-mono text-xs text-muted-foreground">{item.rut || 'Sin RUT'}</p>
-                                        <div className="mt-2">{renderStatus(item)}</div>
+                {/* Resultados: altura mínima para que la página no salte al filtrar */}
+                <div className="min-h-[60vh]">
+                    {/* TARJETAS (móvil) */}
+                    <div className="space-y-3 md:hidden">
+                        {deceased.data.length === 0 ? (
+                            <div className="rounded-lg border bg-card py-8 text-center text-muted-foreground">
+                                <Cross className="mx-auto mb-2 h-12 w-12 text-slate-300" />
+                                No hay registros de fallecidos
+                            </div>
+                        ) : (
+                            deceased.data.map((item) => (
+                                <div
+                                    key={item.id}
+                                    className={`space-y-3 rounded-xl border bg-card p-4 shadow-sm ${item.is_active ? '' : 'opacity-60'}`}
+                                >
+                                    <div className="flex items-start gap-3">
+                                        {renderDate(item)}
+                                        <div className="min-w-0 flex-1">
+                                            <p className="break-words font-bold text-slate-800 dark:text-slate-100">{item.full_name}</p>
+                                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{item.rut || 'Sin RUT'}</p>
+                                            <div className="mt-2">{renderStatus(item)}</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-2.5 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
+                                        <p className="flex items-start gap-2">
+                                            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                                            <span className="break-words">
+                                                <span className="text-xs text-muted-foreground">Certificado: </span>
+                                                {item.death_certificate_number || '—'}
+                                            </span>
+                                        </p>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 border-t pt-3">
+                                        <Link href={`/deceased/${item.id}`} className="flex-1">
+                                            <Button variant="outline" className="h-10 w-full">
+                                                <Eye className="mr-1.5 h-4 w-4" /> Ver detalle
+                                            </Button>
+                                        </Link>
+                                        <RowMenu item={item} />
                                     </div>
                                 </div>
+                            ))
+                        )}
+                    </div>
 
-                                <div className="space-y-2.5 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
-                                    <p className="flex items-start gap-2">
-                                        <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                                        <span className="break-words">
-                                            <span className="text-xs text-muted-foreground">Certificado: </span>
-                                            {item.death_certificate_number || '—'}
-                                        </span>
-                                    </p>
-                                </div>
-
-                                <div className="flex items-center gap-2 border-t pt-3">
-                                    <Link href={`/deceased/${item.id}`} className="flex-1">
-                                        <Button variant="outline" className="h-10 w-full">
-                                            <Eye className="mr-1.5 h-4 w-4" /> Ver detalle
-                                        </Button>
-                                    </Link>
-                                    <RowMenu item={item} />
-                                </div>
-                            </div>
-                        ))
-                    )}
-                </div>
-
-                {/* TABLA (escritorio) */}
-                <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm md:block">
-                    <Table>
-                        <TableHeader className="bg-slate-50 dark:bg-slate-900/40">
-                            <TableRow>
-                                <TableHead>Fallecimiento</TableHead>
-                                <TableHead>Fallecido</TableHead>
-                                <TableHead>Certificado</TableHead>
-                                <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {deceased.data.length === 0 ? (
+                    {/* TABLA (escritorio) */}
+                    <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm md:block">
+                        <Table>
+                            <TableHeader className="bg-slate-50 dark:bg-slate-900/40">
                                 <TableRow>
-                                    <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
-                                        <Cross className="mx-auto mb-2 h-12 w-12 text-slate-300" />
-                                        No hay registros de fallecidos
-                                    </TableCell>
+                                    <TableHead>Fallecimiento</TableHead>
+                                    <TableHead>Fallecido</TableHead>
+                                    <TableHead>Certificado</TableHead>
+                                    <TableHead>Estado</TableHead>
+                                    <TableHead className="text-right">Acciones</TableHead>
                                 </TableRow>
-                            ) : (
-                                deceased.data.map((item) => (
-                                    <TableRow key={item.id} className={!item.is_active ? 'bg-slate-50/50 opacity-60' : 'hover:bg-slate-50 dark:hover:bg-slate-900/30'}>
-                                        <TableCell>{renderDate(item)}</TableCell>
-
-                                        <TableCell>
-                                            <p className="font-bold text-slate-800 dark:text-slate-100">{item.full_name}</p>
-                                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{item.rut || 'Sin RUT'}</p>
-                                        </TableCell>
-
-                                        <TableCell className="text-sm">
-                                            {item.death_certificate_number || '—'}
-                                        </TableCell>
-
-                                        <TableCell>{renderStatus(item)}</TableCell>
-
-                                        <TableCell className="whitespace-nowrap">
-                                            <div className="flex items-center justify-end gap-1">
-                                                <Link href={`/deceased/${item.id}`}>
-                                                    <Button variant="outline" size="sm" className="h-8">
-                                                        <Eye className="mr-1 h-4 w-4" /> Ver
-                                                    </Button>
-                                                </Link>
-                                                <RowMenu item={item} />
-                                            </div>
+                            </TableHeader>
+                            <TableBody>
+                                {deceased.data.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
+                                            <Cross className="mx-auto mb-2 h-12 w-12 text-slate-300" />
+                                            No hay registros de fallecidos
                                         </TableCell>
                                     </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
+                                ) : (
+                                    deceased.data.map((item) => (
+                                        <TableRow key={item.id} className={!item.is_active ? 'bg-slate-50/50 opacity-60' : 'hover:bg-slate-50 dark:hover:bg-slate-900/30'}>
+                                            <TableCell>{renderDate(item)}</TableCell>
+
+                                            <TableCell>
+                                                <p className="font-bold text-slate-800 dark:text-slate-100">{item.full_name}</p>
+                                                <p className="mt-0.5 font-mono text-xs text-muted-foreground">{item.rut || 'Sin RUT'}</p>
+                                            </TableCell>
+
+                                            <TableCell className="text-sm">
+                                                {item.death_certificate_number || '—'}
+                                            </TableCell>
+
+                                            <TableCell>{renderStatus(item)}</TableCell>
+
+                                            <TableCell className="whitespace-nowrap">
+                                                <div className="flex items-center justify-end gap-1">
+                                                    <Link href={`/deceased/${item.id}`}>
+                                                        <Button variant="outline" size="sm" className="h-8">
+                                                            <Eye className="mr-1 h-4 w-4" /> Ver
+                                                        </Button>
+                                                    </Link>
+                                                    <RowMenu item={item} />
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </div>
 
                 {/* Paginación */}

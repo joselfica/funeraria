@@ -62,4 +62,23 @@ class Donation extends Model
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
+    /**
+     * Búsqueda por beneficiario o persona de contacto (sin distinguir
+     * tildes) o por RUT del beneficiario.
+     *
+     * Requiere la extensión `unaccent` de PostgreSQL.
+     *
+     * Uso: Donation::search('jose')->get();
+     */
+    public function scopeSearch($query, string $term)
+    {
+        $term = trim($term);
+
+        return $query->where(function ($q) use ($term) {
+            $q->whereRaw('unaccent(beneficiary_name) ILIKE unaccent(?)', ["%{$term}%"])
+                ->orWhereRaw('unaccent(contact_person) ILIKE unaccent(?)', ["%{$term}%"])
+                ->orWhere('beneficiary_rut', 'ILIKE', "%{$term}%");
+        });
+    }
 }

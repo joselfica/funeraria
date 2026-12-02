@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Lock } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Flame, Lock } from 'lucide-react';
 
 interface FormData {
     full_name: string;
@@ -17,8 +17,13 @@ interface FormData {
     death_certificate_date: string;
     cause_of_death: string;
     death_location: string;
+    current_location: string;
     cemetery: string;
     niche_location: string;
+    publish_obituary: boolean;
+    obituary_until: string;
+    funeral_info: string;
+    epitaph: string;
     notes: string;
     redirect_to: string;
 }
@@ -36,8 +41,14 @@ interface Deceased {
     death_certificate_date: string | null;
     cause_of_death: string | null;
     death_location: string | null;
+    current_location: string | null;
     cemetery: string | null;
     niche_location: string | null;
+    publish_obituary: boolean;
+    obituary_until: string | null;
+    funeral_info: string | null;
+    epitaph: string | null;
+    candles_count: number;
     notes: string | null;
 }
 
@@ -46,27 +57,51 @@ interface Props {
     redirect_to?: string | null;
 }
 
+const formatChileanRut = (raw: string): string => {
+    const clean = raw.replace(/[^0-9kK]/g, '').toUpperCase();
+    if (clean.length <= 1) return clean;
+    const body = clean.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const dv = clean.slice(-1);
+    return `${body}-${dv}`;
+};
+
+const extractTimeHHMM = (raw: string | null): string => {
+    if (!raw) return '';
+    const match = raw.match(/(\d{2}:\d{2})/);
+    return match ? match[1] : '';
+};
+
 export default function DeceasedEdit({ deceased, redirect_to }: Props) {
-    const { data, setData, put, processing, errors } = useForm<FormData>({
+    const { data, setData, put, transform, processing, errors } = useForm<FormData>({
         full_name: deceased.full_name,
         rut: deceased.rut || '',
         gender: deceased.gender || '',
         birth_date: deceased.birth_date || '',
         death_date: deceased.death_date,
-        death_time: deceased.death_time || '',
+        death_time: extractTimeHHMM(deceased.death_time),
         death_certificate_number: deceased.death_certificate_number || '',
         death_certificate_office: deceased.death_certificate_office || '',
         death_certificate_date: deceased.death_certificate_date || '',
         cause_of_death: deceased.cause_of_death || '',
         death_location: deceased.death_location || '',
+        current_location: deceased.current_location || '',
         cemetery: deceased.cemetery || '',
         niche_location: deceased.niche_location || '',
+        publish_obituary: Boolean(deceased.publish_obituary),
+        obituary_until: deceased.obituary_until || '',
+        funeral_info: deceased.funeral_info || '',
+        epitaph: deceased.epitaph || '',
         notes: deceased.notes || '',
         redirect_to: redirect_to || '',
     });
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        transform((payload) => ({
+            ...payload,
+            rut: formatChileanRut(payload.rut),
+            death_time: payload.death_time ? payload.death_time.slice(0, 5) : '',
+        }));
         put(`/deceased/${deceased.id}`);
     };
 
@@ -94,6 +129,20 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                     </div>
                 </div>
 
+                {Object.keys(errors).length > 0 && (
+                    <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-xl text-sm text-rose-800 dark:text-rose-300 flex items-start gap-2">
+                        <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+                        <div>
+                            <p className="font-bold mb-1">No se pudo guardar. Revisa los siguientes campos:</p>
+                            <ul className="list-disc list-inside">
+                                {Object.entries(errors).map(([key, error]) => (
+                                    <li key={key}>{error}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* 1. DATOS PERSONALES */}
                     <Card className="shadow-sm">
@@ -115,13 +164,15 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                                     {errors.full_name && <p className="text-sm text-rose-600 mt-1">{errors.full_name}</p>}
                                 </div>
                                 <div>
-                                    <Label htmlFor="rut">RUT</Label>
+                                    <Label htmlFor="rut">RUT *</Label>
                                     <Input
                                         id="rut"
                                         value={data.rut}
                                         onChange={(e) => setData('rut', e.target.value)}
+                                        onBlur={(e) => setData('rut', formatChileanRut(e.target.value))}
                                         placeholder="12.345.678-9"
                                         className="mt-1"
+                                        required
                                     />
                                     {errors.rut && <p className="text-sm text-rose-600 mt-1">{errors.rut}</p>}
                                 </div>
@@ -184,6 +235,7 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                                         onChange={(e) => setData('death_time', e.target.value)}
                                         className="mt-1"
                                     />
+                                    {errors.death_time && <p className="text-sm text-rose-600 mt-1">{errors.death_time}</p>}
                                 </div>
                             </div>
 
@@ -208,7 +260,7 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                                     id="death_location"
                                     value={data.death_location}
                                     onChange={(e) => setData('death_location', e.target.value)}
-                                    placeholder="Hospital Clínico, domicilio, etc."
+                                    placeholder="Hospital Dr. Hernán Henríquez Aravena, domicilio, etc."
                                     className="mt-1"
                                 />
                             </div>
@@ -250,7 +302,7 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                                     id="death_certificate_office"
                                     value={data.death_certificate_office}
                                     onChange={(e) => setData('death_certificate_office', e.target.value)}
-                                    placeholder="Registro Civil Santiago"
+                                    placeholder="Registro Civil Temuco"
                                     className="mt-1"
                                 />
                             </div>
@@ -263,6 +315,17 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                             <CardTitle>4. Ubicación</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4 pt-6">
+                            <div>
+                                <Label htmlFor="current_location">Lugar de velatorio / ubicación actual</Label>
+                                <Input
+                                    id="current_location"
+                                    value={data.current_location}
+                                    onChange={(e) => setData('current_location', e.target.value)}
+                                    placeholder="Capilla Casa Matriz · Manuel Montt #1991, Temuco"
+                                    className="mt-1"
+                                />
+                            </div>
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <Label htmlFor="cemetery">Cementerio / Crematorio</Label>
@@ -270,7 +333,7 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                                         id="cemetery"
                                         value={data.cemetery}
                                         onChange={(e) => setData('cemetery', e.target.value)}
-                                        placeholder="Cementerio General"
+                                        placeholder="Cementerio General de Temuco"
                                         className="mt-1"
                                     />
                                 </div>
@@ -288,10 +351,86 @@ export default function DeceasedEdit({ deceased, redirect_to }: Props) {
                         </CardContent>
                     </Card>
 
-                    {/* 5. NOTAS */}
+                    {/* 5. OBITUARIO PÚBLICO */}
+                    <Card className="shadow-sm border-l-4 border-l-rose-800">
+                        <CardHeader className="bg-slate-50 dark:bg-slate-900/40 flex flex-row items-center justify-between space-y-0">
+                            <div>
+                                <CardTitle>5. Obituario Público (Portada Web)</CardTitle>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    Activar solo con consentimiento expreso de la familia. Vigencia por defecto: 15 días.
+                                </p>
+                            </div>
+                            <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                                <input
+                                    type="checkbox"
+                                    checked={data.publish_obituary}
+                                    onChange={(e) => setData('publish_obituary', e.target.checked)}
+                                    className="h-4 w-4 rounded border-input accent-rose-800"
+                                />
+                                <span className="text-sm font-semibold">Publicar en portada</span>
+                            </label>
+                        </CardHeader>
+
+                        {data.publish_obituary && (
+                            <CardContent className="space-y-4 pt-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <Label htmlFor="funeral_info">Horario de Misa / Responso / Funeral</Label>
+                                        <Input
+                                            id="funeral_info"
+                                            value={data.funeral_info}
+                                            onChange={(e) => setData('funeral_info', e.target.value)}
+                                            placeholder="Misa hoy 15:00 hrs · Cementerio Parque del Sendero"
+                                            className="mt-1"
+                                        />
+                                        {errors.funeral_info && (
+                                            <p className="text-sm text-rose-600 mt-1">{errors.funeral_info}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="obituary_until">Visible en portada hasta</Label>
+                                        <Input
+                                            id="obituary_until"
+                                            type="date"
+                                            value={data.obituary_until}
+                                            onChange={(e) => setData('obituary_until', e.target.value)}
+                                            className="mt-1"
+                                        />
+                                        {errors.obituary_until && (
+                                            <p className="text-sm text-rose-600 mt-1">{errors.obituary_until}</p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <Label htmlFor="epitaph">Epitafio o dedicatoria familiar</Label>
+                                    <Input
+                                        id="epitaph"
+                                        maxLength={255}
+                                        value={data.epitaph}
+                                        onChange={(e) => setData('epitaph', e.target.value)}
+                                        placeholder="“Tu ejemplo de nobleza y cariño vivirá por siempre en nuestros corazones.”"
+                                        className="mt-1"
+                                    />
+                                    {errors.epitaph && (
+                                        <p className="text-sm text-rose-600 mt-1">{errors.epitaph}</p>
+                                    )}
+                                </div>
+
+                                <div className="flex items-center gap-2 text-xs text-amber-800 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+                                    <Flame className="h-4 w-4 text-amber-600 shrink-0" />
+                                    <span>
+                                        Velitas encendidas en portada web: <strong>{deceased.candles_count ?? 0}</strong>
+                                    </span>
+                                </div>
+                            </CardContent>
+                        )}
+                    </Card>
+
+                    {/* 6. NOTAS */}
                     <Card className="shadow-sm">
                         <CardHeader className="bg-slate-50 dark:bg-slate-900/40">
-                            <CardTitle>5. Observaciones</CardTitle>
+                            <CardTitle>6. Observaciones</CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6">
                             <textarea

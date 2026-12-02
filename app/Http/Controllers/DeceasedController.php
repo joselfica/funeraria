@@ -8,6 +8,27 @@ use Inertia\Inertia;
 
 class DeceasedController extends Controller
 {
+    /**
+     * Normaliza un RUT chileno al formato estándar XX.XXX.XXX-X.
+     * Acepta cualquier combinación de puntos, guiones y espacios, y
+     * devuelve null si no hay input.
+     */
+    private function normalizeRut(?string $rut): ?string
+    {
+        if ($rut === null || $rut === '') {
+            return null;
+        }
+
+        $clean = strtoupper(preg_replace('/[^0-9kK]/', '', $rut));
+
+        if (strlen($clean) <= 1) {
+            return $clean;
+        }
+
+        return number_format((int) substr($clean, 0, -1), 0, '', '.')
+            . '-' . substr($clean, -1);
+    }
+
     public function index(Request $request)
     {
         $search = $request->input('search', '');
@@ -42,6 +63,11 @@ class DeceasedController extends Controller
 
     public function store(Request $request)
     {
+        // Normalizar RUT antes de validar (evita fallos por formato)
+        $request->merge([
+            'rut' => $this->normalizeRut($request->input('rut')),
+        ]);
+
         $validated = $request->validate([
             'full_name' => 'required|string|max:200',
             'rut' => 'required|string|max:12|unique:deceased,rut',
@@ -58,7 +84,24 @@ class DeceasedController extends Controller
             'cemetery' => 'nullable|string|max:200',
             'niche_location' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
+            // Campos de obituario
+            'publish_obituary' => ['sometimes', 'boolean'],
+            'obituary_until' => ['nullable', 'date'],
+            'funeral_info' => ['nullable', 'string', 'max:255'],
+            'epitaph' => ['nullable', 'string', 'max:255'],
         ]);
+
+        $validated['publish_obituary'] = $request->boolean('publish_obituary');
+
+        // Si se activa el obituario y no hay fecha límite definida, asignar 15 días por defecto
+        if ($validated['publish_obituary'] && empty($validated['obituary_until'])) {
+            $validated['obituary_until'] = now()->addDays(15);
+        }
+
+        // Si se desactiva manualmente desde el sistema, limpiar la fecha de vigencia
+        if (! $validated['publish_obituary']) {
+            $validated['obituary_until'] = null;
+        }
 
         Deceased::create($validated);
 
@@ -99,6 +142,9 @@ class DeceasedController extends Controller
         $data['death_date'] = $deceased->death_date?->format('Y-m-d');
         $data['birth_date'] = $deceased->birth_date?->format('Y-m-d');
         $data['death_certificate_date'] = $deceased->death_certificate_date?->format('Y-m-d');
+        // `obituary_until` es datetime: se envía como "YYYY-MM-DD" para el
+        // <input type="date"> del formulario de edición.
+        $data['obituary_until'] = $deceased->obituary_until?->format('Y-m-d');
 
         return Inertia::render('Deceased/Edit', [
             'deceased' => $data,
@@ -108,6 +154,11 @@ class DeceasedController extends Controller
 
     public function update(Request $request, Deceased $deceased)
     {
+        // Normalizar RUT antes de validar (evita fallos por formato)
+        $request->merge([
+            'rut' => $this->normalizeRut($request->input('rut')),
+        ]);
+
         $validated = $request->validate([
             'full_name' => 'required|string|max:200',
             'rut' => 'required|string|max:12|unique:deceased,rut,' . $deceased->id,
@@ -124,7 +175,24 @@ class DeceasedController extends Controller
             'cemetery' => 'nullable|string|max:200',
             'niche_location' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
+            // Campos de obituario
+            'publish_obituary' => ['sometimes', 'boolean'],
+            'obituary_until' => ['nullable', 'date'],
+            'funeral_info' => ['nullable', 'string', 'max:255'],
+            'epitaph' => ['nullable', 'string', 'max:255'],
         ]);
+
+        $validated['publish_obituary'] = $request->boolean('publish_obituary');
+
+        // Si se activa el obituario y no hay fecha límite definida, asignar 15 días por defecto
+        if ($validated['publish_obituary'] && empty($validated['obituary_until'])) {
+            $validated['obituary_until'] = now()->addDays(15);
+        }
+
+        // Si se desactiva manualmente desde el sistema, limpiar la fecha de vigencia
+        if (! $validated['publish_obituary']) {
+            $validated['obituary_until'] = null;
+        }
 
         $deceased->update($validated);
 

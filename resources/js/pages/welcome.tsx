@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     Phone,
     Mail,
@@ -27,6 +27,36 @@ import {
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 
+function CandleIcon({ lit = false, className = '' }: { lit?: boolean; className?: string }) {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={className}
+            aria-hidden="true"
+        >
+            {/* Cuerpo de la vela */}
+            <rect x="8" y="11.5" width="8" height="9.5" rx="1.5" />
+            {/* Pabilo */}
+            <path d="M12 11.5V9.5" />
+            {/* Llama (solo cuando está encendida) */}
+            {lit && (
+                <path
+                    d="M12 2.5c1.7 1.9 2.6 3.1 2.6 4.4a2.6 2.6 0 0 1-5.2 0c0-1.3.9-2.5 2.6-4.4z"
+                    fill="#F59E0B"
+                    stroke="#D97706"
+                    strokeWidth="1"
+                    className="animate-pulse"
+                />
+            )}
+        </svg>
+    );
+}
+
 export interface CatalogItem {
     id: number;
     name: string;
@@ -44,7 +74,7 @@ export interface ObituaryItem {
     fullName: string;
     birthDate: string;
     deathDate: string;
-    age: number;
+    age: number | null;
     wakeLocation: string;
     funeralInfo: string;
     epitaph: string;
@@ -154,45 +184,9 @@ const DEFAULT_CATALOG: CatalogItem[] = [
     },
 ];
 
-const DEFAULT_OBITUARIES: ObituaryItem[] = [
-    {
-        id: 101,
-        fullName: 'Don Hernán Alejandro Riquelme Soto',
-        birthDate: '14 Mar 1945',
-        deathDate: '30 Nov 2026',
-        age: 81,
-        wakeLocation: 'Capilla Casa Matriz · Manuel Montt #1991, Temuco',
-        funeralInfo: 'Misa hoy 15:00 hrs · Cementerio Parque del Sendero',
-        epitaph: '“Tu ejemplo de trabajo y nobleza vivirá por siempre en nuestros corazones.”',
-        candlesCount: 48,
-    },
-    {
-        id: 102,
-        fullName: 'Sra. María Elena Huenchullán Calfuqueo',
-        birthDate: '22 Ago 1952',
-        deathDate: '01 Dic 2026',
-        age: 74,
-        wakeLocation: 'Sede Comunitaria Pedro de Valdivia, Temuco',
-        funeralInfo: 'Cortejo mañana 11:30 hrs · Cementerio General de Temuco',
-        epitaph: '“Descansa en paz rodeada de la luz y el cariño de quienes te amamos.”',
-        candlesCount: 63,
-    },
-    {
-        id: 103,
-        fullName: 'Don Carlos Eduardo Morales Contreras',
-        birthDate: '05 Ene 1960',
-        deathDate: '01 Dic 2026',
-        age: 66,
-        wakeLocation: 'Salón Sucursal Blanco · Calle Blanco #456, Temuco',
-        funeralInfo: 'Responso mañana 16:00 hrs · Crematorio Parque La Araucanía',
-        epitaph: '“Quien pasa por la vida sembrando bondad nunca se va del todo.”',
-        candlesCount: 31,
-    },
-];
-
 export default function Welcome({
     catalogItems = DEFAULT_CATALOG,
-    obituaries = DEFAULT_OBITUARIES,
+    obituaries = [],
 }: WelcomeProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeBranch, setActiveBranch] = useState(0);
@@ -216,9 +210,7 @@ export default function Welcome({
         setCandleCounts((prev) => {
             const updated = { ...prev };
             obituaries.forEach((o) => {
-                if (updated[o.id] === undefined) {
-                    updated[o.id] = o.candlesCount;
-                }
+                updated[o.id] = o.candlesCount;
             });
             return updated;
         });
@@ -236,6 +228,7 @@ export default function Welcome({
     const handleLightCandle = (obituaryId: number) => {
         if (litCandles[obituaryId]) return;
 
+        // Actualización visual inmediata (Optimistic UI)
         const updatedLit = { ...litCandles, [obituaryId]: true };
         setLitCandles(updatedLit);
         setCandleCounts((prev) => ({
@@ -246,8 +239,18 @@ export default function Welcome({
         try {
             localStorage.setItem('cristorey_lit_candles', JSON.stringify(updatedLit));
         } catch {
-            // Ignorar errores de almacenamiento
+            // Ignorar si localStorage no está disponible
         }
+
+        // Persistencia en PostgreSQL vía Laravel Inertia
+        router.post(
+            `/obituarios/${obituaryId}/velita`,
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+            },
+        );
     };
 
     useEffect(() => {
@@ -539,7 +542,7 @@ export default function Welcome({
                         <div className="lg:hidden bg-white border-t border-stone-200 px-4 py-4 space-y-1.5 shadow-xl">
                             {[
                                 ...(cappedObituaries.length > 0
-                                    ? [{ label: 'Obituario y Velitas', href: '#obituario' }]
+                                    ? [{ label: 'Obituario', href: '#obituario' }]
                                     : []),
                                 { label: 'Servicios Funerarios', href: '#servicios' },
                                 { label: 'Catálogo de Ataúdes y Urnas', href: '#catalogo' },
@@ -717,112 +720,125 @@ export default function Welcome({
                     </div>
                 </div>
 
-                {/* ============ OBITUARIO Y VELATORIO VIRTUAL (MÁX. 3 TARJETAS VISIBLES) ============ */}
+                {/* ============ OBITUARIO Y CONDOLENCIAS ============ */}
                 {cappedObituaries.length > 0 && (
                     <section id="obituario" className="py-14 md:py-16 bg-[#FAF8F5] border-b border-stone-200/80">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
-                                <div>
-                                    <p className="text-[#9B111E] font-bold text-xs uppercase tracking-[0.22em] mb-1.5">
-                                        Homenaje y Memoria
-                                    </p>
-                                    <h2
-                                        className="text-3xl md:text-4xl font-semibold text-neutral-900 leading-tight"
-                                        style={{ fontFamily: "'Cormorant Garamond', serif" }}
-                                    >
-                                        Obituario y Velitas Conmemorativas
-                                    </h2>
-                                </div>
-                                <p className="text-neutral-600 text-xs sm:text-sm max-w-md">
-                                    Enciende una luz simbólica en recuerdo de quienes han partido y consulta los
-                                    horarios de velatorio y funeral.
+                            <div className="mb-8 max-w-2xl mx-auto text-center">
+                                <p className="text-[#9B111E] font-bold text-xs uppercase tracking-[0.22em] mb-1.5">
+                                    Homenaje y Memoria
+                                </p>
+                                <h2
+                                    className="text-3xl md:text-4xl font-semibold text-neutral-900 leading-tight"
+                                    style={{ fontFamily: "'Cormorant Garamond', serif" }}
+                                >
+                                    Obituario y Condolencias
+                                </h2>
+                                <p className="mt-3 text-neutral-600 text-sm leading-relaxed">
+                                    Acompaña a las familias encendiendo una vela en su recuerdo y consulta los
+                                    horarios de velatorio y ceremonia.
                                 </p>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="flex flex-wrap justify-center gap-6">
                                 {visibleObituaries.map((person) => {
                                     const isLit = Boolean(litCandles[person.id]);
                                     const totalCandles = candleCounts[person.id] ?? person.candlesCount;
 
                                     return (
-                                        <div
+                                        <article
                                             key={person.id}
-                                            className={`bg-white rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden ${
+                                            className={`w-full md:w-[calc((100%-3rem)/3)] bg-white rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden relative ${
                                                 isLit
-                                                    ? 'border-amber-300 shadow-md shadow-amber-900/5'
-                                                    : 'border-stone-200/90 shadow-xs'
+                                                    ? 'border-amber-300/90 shadow-md shadow-amber-900/5'
+                                                    : 'border-stone-200/90 shadow-xs hover:border-stone-300'
                                             }`}
                                         >
-                                            <div className="p-5">
-                                                <div className="flex items-center justify-between text-[11px] text-neutral-500 mb-2">
-                                                    <span className="inline-flex items-center gap-1.5 uppercase tracking-wider text-[#9B111E] font-bold">
-                                                        <Cross className="h-3 w-3 text-[#B48A3E]" /> En Memoria
-                                                    </span>
-                                                    <span className="flex items-center gap-1">
-                                                        <Calendar className="h-3 w-3" /> {person.deathDate} ·{' '}
-                                                        {person.age} años
-                                                    </span>
+                                            {/* Filete superior dorado/burdeo */}
+                                            <div
+                                                className={`h-1 w-full ${
+                                                    isLit
+                                                        ? 'bg-gradient-to-r from-[#9B111E] via-[#B48A3E] to-amber-400'
+                                                        : 'bg-gradient-to-r from-[#9B111E] to-[#B48A3E]'
+                                                }`}
+                                            />
+
+                                            <div className="p-6 flex-1 flex flex-col justify-between">
+                                                <div>
+                                                    <div className="flex items-center justify-between text-[11px] text-neutral-500 mb-2.5">
+                                                        <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.16em] text-[#9B111E] font-bold">
+                                                            <Cross className="h-3 w-3 text-[#B48A3E]" /> En Memoria
+                                                        </span>
+                                                        <span className="flex items-center gap-1 font-medium text-neutral-500">
+                                                            <Calendar className="h-3 w-3 text-neutral-400" />
+                                                            {person.deathDate}
+                                                            {person.age !== null && person.age > 0 && (
+                                                                <span>· {person.age} años</span>
+                                                            )}
+                                                        </span>
+                                                    </div>
+
+                                                    <h3
+                                                        className="text-2xl sm:text-[26px] font-bold text-neutral-900 leading-snug mb-3"
+                                                        style={{ fontFamily: "'Cormorant Garamond', serif" }}
+                                                    >
+                                                        {person.fullName}
+                                                    </h3>
+
+                                                    <blockquote
+                                                        className="text-[15px] italic text-neutral-600 border-l-2 border-[#B48A3E]/80 pl-3.5 py-0.5 mb-5 min-h-[2.75rem] flex items-center leading-relaxed"
+                                                        style={{ fontFamily: "'Cormorant Garamond', serif" }}
+                                                    >
+                                                        {person.epitaph}
+                                                    </blockquote>
                                                 </div>
 
-                                                <h3
-                                                    className="text-2xl font-bold text-neutral-900 leading-snug mb-2"
-                                                    style={{ fontFamily: "'Cormorant Garamond', serif" }}
-                                                >
-                                                    {person.fullName}
-                                                </h3>
-
-                                                <p
-                                                    className="text-sm italic text-neutral-600 bg-[#FAF8F5] border-l-2 border-[#B48A3E] px-3 py-2 rounded-r-md mb-3.5 line-clamp-2"
-                                                    style={{ fontFamily: "'Cormorant Garamond', serif" }}
-                                                >
-                                                    {person.epitaph}
-                                                </p>
-
-                                                <div className="space-y-1.5 text-xs text-neutral-600 border-t border-stone-100 pt-3">
-                                                    <div className="flex items-start gap-2">
+                                                <div className="space-y-2 text-xs text-neutral-600 border-t border-stone-100 pt-3.5">
+                                                    <div className="flex items-start gap-2.5">
                                                         <MapPin className="h-3.5 w-3.5 text-[#9B111E] shrink-0 mt-0.5" />
-                                                        <span className="line-clamp-1">{person.wakeLocation}</span>
+                                                        <span className="line-clamp-1 font-medium text-neutral-700">
+                                                            {person.wakeLocation}
+                                                        </span>
                                                     </div>
-                                                    <div className="flex items-start gap-2">
+                                                    <div className="flex items-start gap-2.5">
                                                         <Clock className="h-3.5 w-3.5 text-[#9B111E] shrink-0 mt-0.5" />
-                                                        <span className="line-clamp-1">{person.funeralInfo}</span>
+                                                        <span className="line-clamp-1 text-neutral-600">
+                                                            {person.funeralInfo}
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>
 
-                                            {/* Barra de velita compacta */}
+                                            {/* Pie de homenaje simbólico */}
                                             <div
-                                                className={`px-5 py-3 border-t flex items-center justify-between gap-2 ${
+                                                className={`px-6 py-3.5 border-t flex items-center justify-between gap-3 ${
                                                     isLit
-                                                        ? 'bg-amber-50/70 border-amber-200/80'
-                                                        : 'bg-[#FAF8F5] border-stone-200/70'
+                                                        ? 'bg-amber-50/60 border-amber-200/70'
+                                                        : 'bg-[#FAF8F5]/80 border-stone-200/70'
                                                 }`}
                                             >
-                                                <div className="flex items-center gap-2.5">
-                                                    <div className="relative w-8 h-9 rounded-lg bg-neutral-900 flex flex-col items-center justify-end pb-1 overflow-hidden">
-                                                        <div
-                                                            className={`absolute top-0.5 w-5 h-5 rounded-full blur-xs ${
-                                                                isLit
-                                                                    ? 'bg-amber-400/70 animate-pulse'
-                                                                    : 'bg-amber-300/20'
+                                                <div className="flex items-center gap-3">
+                                                    <div
+                                                        className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
+                                                            isLit
+                                                                ? 'bg-amber-100/90 border-amber-300 text-amber-600'
+                                                                : 'bg-white border-stone-200 text-neutral-400'
+                                                        }`}
+                                                    >
+                                                        <CandleIcon
+                                                            lit={isLit}
+                                                            className={`h-5 w-5 ${
+                                                                isLit ? 'text-amber-700' : 'text-neutral-400'
                                                             }`}
-                                                        ></div>
-                                                        <div
-                                                            className={`w-1.5 h-2.5 rounded-full mb-0.5 ${
-                                                                isLit
-                                                                    ? 'bg-gradient-to-t from-orange-500 via-amber-300 to-white animate-bounce'
-                                                                    : 'bg-neutral-600 opacity-50'
-                                                            }`}
-                                                            style={{ animationDuration: '2.2s' }}
-                                                        ></div>
-                                                        <div className="w-3 h-3 bg-[#FAF8F5] rounded-t-xs"></div>
+                                                        />
                                                     </div>
                                                     <div>
-                                                        <p className="text-xs font-bold text-neutral-900">
-                                                            {totalCandles} {totalCandles === 1 ? 'velita' : 'velitas'}
+                                                        <p className="text-xs font-bold text-neutral-900 leading-tight">
+                                                            {totalCandles}{' '}
+                                                            {totalCandles === 1 ? 'homenaje' : 'homenajes'}
                                                         </p>
                                                         <p className="text-[11px] text-neutral-500">
-                                                            {isLit ? 'Luz encendida' : 'Dejar recuerdo'}
+                                                            {isLit ? 'Vela en su memoria' : 'Acompañar en recuerdo'}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -832,21 +848,22 @@ export default function Welcome({
                                                     size="sm"
                                                     onClick={() => handleLightCandle(person.id)}
                                                     disabled={isLit}
-                                                    className={`h-8 px-3 text-xs font-semibold ${
+                                                    className={`h-8 px-3.5 rounded-full text-xs font-semibold transition-all ${
                                                         isLit
-                                                            ? 'bg-amber-600/15 text-amber-900 border border-amber-300 hover:bg-amber-600/15 cursor-default'
-                                                            : 'bg-[#9B111E] hover:bg-[#7A0C17] text-white'
+                                                            ? 'bg-amber-500/15 text-amber-900 border border-amber-300 hover:bg-amber-500/15 cursor-default shadow-none disabled:opacity-100'
+                                                            : 'bg-[#9B111E] hover:bg-[#7A0C17] text-white shadow-xs'
                                                     }`}
                                                 >
-                                                    <Flame
-                                                        className={`h-3.5 w-3.5 mr-1 ${
-                                                            isLit ? 'text-amber-600 fill-amber-500' : 'text-amber-200'
+                                                    <CandleIcon
+                                                        lit={isLit}
+                                                        className={`h-4 w-4 mr-1.5 ${
+                                                            isLit ? 'text-amber-700' : 'text-amber-100'
                                                         }`}
                                                     />
-                                                    {isLit ? 'Encendida' : 'Prender velita'}
+                                                    {isLit ? 'Vela encendida' : 'Encender vela'}
                                                 </Button>
                                             </div>
-                                        </div>
+                                        </article>
                                     );
                                 })}
                             </div>
@@ -858,7 +875,7 @@ export default function Welcome({
                                         variant="outline"
                                         size="sm"
                                         onClick={() => setShowAllObituaries(!showAllObituaries)}
-                                        className="border-stone-300 text-neutral-700 hover:border-[#9B111E] hover:text-[#9B111E] text-xs font-semibold"
+                                        className="border-stone-300 text-neutral-700 hover:border-[#9B111E] hover:text-[#9B111E] text-xs font-semibold rounded-full px-5"
                                     >
                                         {showAllObituaries
                                             ? 'Mostrar menos'

@@ -26,6 +26,27 @@ use Inertia\Inertia;
 
 class ServiceController extends Controller
 {
+    /**
+     * Normaliza un RUT chileno al formato estándar XX.XXX.XXX-X.
+     * Acepta cualquier combinación de puntos, guiones y espacios, y
+     * devuelve null si no hay suficientes caracteres para formatear.
+     */
+    private function normalizeRut(?string $rut): ?string
+    {
+        if ($rut === null || $rut === '') {
+            return null;
+        }
+
+        $clean = strtoupper(preg_replace('/[^0-9kK]/', '', $rut));
+
+        if (strlen($clean) <= 1) {
+            return $clean;
+        }
+
+        return number_format((int) substr($clean, 0, -1), 0, '', '.')
+            . '-' . substr($clean, -1);
+    }
+
     public function index(Request $request)
     {
         $search = $request->input('search', '');
@@ -140,6 +161,12 @@ class ServiceController extends Controller
      */
     public function store(Request $request)
     {
+        // Normalizar RUT antes de validar (evita fallos por formato)
+        $request->merge([
+            'client_rut' => $this->normalizeRut($request->input('client_rut')),
+            'deceased_rut' => $this->normalizeRut($request->input('deceased_rut')),
+        ]);
+
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
             'deceased_id' => 'required|exists:deceased,id',
@@ -263,6 +290,12 @@ class ServiceController extends Controller
 
     public function update(Request $request, Service $service)
     {
+        // Normalizar RUT antes de validar (evita fallos por formato)
+        $request->merge([
+            'client_rut' => $this->normalizeRut($request->input('client_rut')),
+            'deceased_rut' => $this->normalizeRut($request->input('deceased_rut')),
+        ]);
+
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
             'deceased_id' => 'required|exists:deceased,id',
@@ -511,6 +544,14 @@ class ServiceController extends Controller
         ServiceAssignmentService $assigner,
         AvailabilityService $availability
     ) {
+        // ─────────────────────────────────────────────────────────────
+        // 0. NORMALIZAR RUT ANTES DE VALIDAR
+        // ─────────────────────────────────────────────────────────────
+        $request->merge([
+            'client_rut' => $this->normalizeRut($request->input('client_rut')),
+            'deceased_rut' => $this->normalizeRut($request->input('deceased_rut')),
+        ]);
+
         // ─────────────────────────────────────────────────────────────
         // 1. VALIDACIÓN (todos los campos, Seremi siempre opcional)
         // ─────────────────────────────────────────────────────────────

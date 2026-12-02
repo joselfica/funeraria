@@ -19,6 +19,10 @@ interface FormData {
     current_location: string;
     cemetery: string;
     niche_location: string;
+    publish_obituary: boolean;
+    obituary_until: string;
+    funeral_info: string;
+    epitaph: string;
     notes: string;
 }
 
@@ -38,6 +42,10 @@ export default function DeceasedCreate() {
         current_location: '',
         cemetery: '',
         niche_location: '',
+        publish_obituary: false,
+        obituary_until: '',
+        funeral_info: '',
+        epitaph: '',
         notes: '',
     });
 
@@ -59,7 +67,7 @@ export default function DeceasedCreate() {
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
-                    {/* Datos personales */}
+                    {/* 1. Datos personales */}
                     <Card>
                         <CardHeader>
                             <CardTitle>1. Datos Personales</CardTitle>
@@ -78,12 +86,13 @@ export default function DeceasedCreate() {
                                     {errors.full_name && <p className="text-sm text-destructive mt-1">{errors.full_name}</p>}
                                 </div>
                                 <div>
-                                    <Label htmlFor="rut">RUT</Label>
+                                    <Label htmlFor="rut">RUT *</Label>
                                     <Input
                                         id="rut"
                                         value={data.rut}
                                         onChange={(e) => setData('rut', e.target.value)}
                                         placeholder="12.345.678-9"
+                                        required
                                     />
                                     {errors.rut && <p className="text-sm text-destructive mt-1">{errors.rut}</p>}
                                 </div>
@@ -112,12 +121,13 @@ export default function DeceasedCreate() {
                                         value={data.birth_date}
                                         onChange={(e) => setData('birth_date', e.target.value)}
                                     />
+                                    {errors.birth_date && <p className="text-sm text-destructive mt-1">{errors.birth_date}</p>}
                                 </div>
                             </div>
                         </CardContent>
                     </Card>
 
-                    {/* Fallecimiento */}
+                    {/* 2. Fallecimiento */}
                     <Card>
                         <CardHeader>
                             <CardTitle>2. Datos del Fallecimiento</CardTitle>
@@ -167,13 +177,13 @@ export default function DeceasedCreate() {
                                     id="death_location"
                                     value={data.death_location}
                                     onChange={(e) => setData('death_location', e.target.value)}
-                                    placeholder="Hospital Clínico, domicilio, etc."
+                                    placeholder="Hospital Dr. Hernán Henríquez Aravena, domicilio, etc."
                                 />
                             </div>
                         </CardContent>
                     </Card>
 
-                    {/* Certificado de defunción */}
+                    {/* 3. Certificado de defunción */}
                     <Card>
                         <CardHeader>
                             <CardTitle>3. Certificado de Defunción</CardTitle>
@@ -206,25 +216,25 @@ export default function DeceasedCreate() {
                                     id="death_certificate_office"
                                     value={data.death_certificate_office}
                                     onChange={(e) => setData('death_certificate_office', e.target.value)}
-                                    placeholder="Registro Civil Santiago"
+                                    placeholder="Registro Civil Temuco"
                                 />
                             </div>
                         </CardContent>
                     </Card>
 
-                    {/* Ubicación */}
+                    {/* 4. Ubicación */}
                     <Card>
                         <CardHeader>
                             <CardTitle>4. Ubicación Actual</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div>
-                                <Label htmlFor="current_location">Ubicación actual del cuerpo</Label>
+                                <Label htmlFor="current_location">Lugar de velatorio / ubicación actual</Label>
                                 <Input
                                     id="current_location"
                                     value={data.current_location}
                                     onChange={(e) => setData('current_location', e.target.value)}
-                                    placeholder="Funeraria Cristo Rey - Sucursal Centro"
+                                    placeholder="Capilla Casa Matriz · Manuel Montt #1991, Temuco"
                                 />
                             </div>
 
@@ -235,7 +245,7 @@ export default function DeceasedCreate() {
                                         id="cemetery"
                                         value={data.cemetery}
                                         onChange={(e) => setData('cemetery', e.target.value)}
-                                        placeholder="Cementerio General"
+                                        placeholder="Cementerio General de Temuco"
                                     />
                                 </div>
                                 <div>
@@ -251,10 +261,76 @@ export default function DeceasedCreate() {
                         </CardContent>
                     </Card>
 
-                    {/* Notas */}
+                    {/* 5. Obituario Público */}
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                            <div>
+                                <CardTitle>5. Obituario Público (Portada Web)</CardTitle>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    Activar solo con autorización expresa de la familia. Vigencia por defecto: 15 días.
+                                </p>
+                            </div>
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={data.publish_obituary}
+                                    onChange={(e) => setData('publish_obituary', e.target.checked)}
+                                    className="h-4 w-4 rounded border-input accent-rose-800"
+                                />
+                                <span className="text-sm font-medium">Publicar en portada</span>
+                            </label>
+                        </CardHeader>
+
+                        {data.publish_obituary && (
+                            <CardContent className="space-y-4 pt-2 border-t">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <Label htmlFor="funeral_info">Horario de Misa / Responso / Funeral</Label>
+                                        <Input
+                                            id="funeral_info"
+                                            value={data.funeral_info}
+                                            onChange={(e) => setData('funeral_info', e.target.value)}
+                                            placeholder="Misa hoy 15:00 hrs · Cementerio Parque del Sendero"
+                                        />
+                                        {errors.funeral_info && (
+                                            <p className="text-sm text-destructive mt-1">{errors.funeral_info}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="obituary_until">Visible en portada hasta (opcional)</Label>
+                                        <Input
+                                            id="obituary_until"
+                                            type="date"
+                                            value={data.obituary_until}
+                                            onChange={(e) => setData('obituary_until', e.target.value)}
+                                        />
+                                        {errors.obituary_until && (
+                                            <p className="text-sm text-destructive mt-1">{errors.obituary_until}</p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <Label htmlFor="epitaph">Epitafio o dedicatoria familiar</Label>
+                                    <Input
+                                        id="epitaph"
+                                        maxLength={255}
+                                        value={data.epitaph}
+                                        onChange={(e) => setData('epitaph', e.target.value)}
+                                        placeholder="“Tu ejemplo de nobleza y cariño vivirá por siempre en nuestros corazones.”"
+                                    />
+                                    {errors.epitaph && (
+                                        <p className="text-sm text-destructive mt-1">{errors.epitaph}</p>
+                                    )}
+                                </div>
+                            </CardContent>
+                        )}
+                    </Card>
+
+                    {/* 6. Notas */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>5. Observaciones</CardTitle>
+                            <CardTitle>6. Observaciones</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <textarea

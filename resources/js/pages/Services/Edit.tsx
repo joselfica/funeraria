@@ -152,8 +152,19 @@ export default function ServicesEdit({
                                 </div>
                                 <div>
                                     <Label htmlFor="deceased_id">Fallecido *</Label>
-                                    <select id="deceased_id" value={data.deceased_id} onChange={(e) => setData('deceased_id', e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm mt-1" required>
-                                        {deceased.map((d) => (<option key={d.id} value={d.id}>{d.full_name}</option>))}
+                                    <select
+                                        id="deceased_id"
+                                        value={data.deceased_id}
+                                        onChange={(e) => setData('deceased_id', e.target.value)}
+                                        className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm mt-1"
+                                        required
+                                    >
+                                        <option value="">Seleccione un fallecido...</option>
+                                        {deceased.map((d) => (
+                                            <option key={d.id} value={d.id}>
+                                                {d.full_name} {d.rut ? `(${d.rut})` : ''}
+                                            </option>
+                                        ))}
                                     </select>
                                     {errors.deceased_id && <p className="text-sm text-rose-600 mt-1">{errors.deceased_id}</p>}
                                 </div>

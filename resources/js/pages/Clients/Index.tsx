@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Eye, MoreVertical, Pencil, Plus, Search, UserCheck, UserX, Users, Mail, Phone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { createPortal } from 'react-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -149,6 +150,8 @@ export default function ClientsIndex({ clients, filters, counts }: Props) {
     const [search, setSearch] = useState(filters.search || '');
     const status: Status = filters.status || 'all';
 
+    useDebouncedSearch('/clients', search, { status });
+
     const go = (params: { search?: string; status?: Status }) => {
         router.get('/clients', { search: params.search ?? search, status: params.status ?? status }, { preserveState: true, preserveScroll: true, replace: true });
     };
@@ -262,116 +265,116 @@ export default function ClientsIndex({ clients, filters, counts }: Props) {
                             className="h-10 bg-white pl-9 dark:bg-slate-950"
                         />
                     </div>
-                    <Button type="submit" variant="secondary" className="h-10 w-full sm:w-auto">
-                        Buscar
-                    </Button>
                 </form>
 
-                {/* TARJETAS (móvil y tablet) */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:hidden">
-                    {clients.data.length === 0 ? (
-                        <div className="rounded-xl border bg-card py-10 text-center text-muted-foreground sm:col-span-2">
-                            No se encontraron clientes
-                        </div>
-                    ) : (
-                        clients.data.map((client) => (
-                            <div
-                                key={client.id}
-                                className={`flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm ${client.is_active ? '' : 'opacity-60'}`}
-                            >
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="flex min-w-0 items-center gap-3">
-                                        {renderAvatar(client)}
-                                        <div className="min-w-0">
-                                            <Link href={`/clients/${client.id}`} className="block truncate font-semibold hover:underline">
-                                                {client.name}
-                                            </Link>
-                                            <span className="font-mono text-xs text-muted-foreground">{client.rut}</span>
-                                        </div>
-                                    </div>
-                                    {renderStatusBadge(client)}
-                                </div>
-
-                                <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
-                                    <p className="flex items-center gap-2 text-muted-foreground">
-                                        <Mail className="h-4 w-4 shrink-0" />
-                                        <span className="truncate">{client.email || 'Sin email'}</span>
-                                    </p>
-                                    <p className="flex items-center gap-2 text-muted-foreground">
-                                        <Phone className="h-4 w-4 shrink-0" />
-                                        <span>{client.phone || 'Sin teléfono'}</span>
-                                    </p>
-                                </div>
-
-                                <div className="mt-auto flex items-center gap-2 border-t pt-4">
-                                    <Link href={`/clients/${client.id}`} className="flex-1">
-                                        <Button variant="outline" className="h-10 w-full">
-                                            <Eye className="mr-1.5 h-4 w-4" /> Ver detalle
-                                        </Button>
-                                    </Link>
-                                    <RowMenu client={client} onToggle={() => handleToggle(client)} large />
-                                </div>
+                {/* Resultados: altura mínima para que la página no salte al filtrar */}
+                <div className="min-h-[60vh]">
+                    {/* TARJETAS (móvil y tablet) */}
+                    <div className="grid gap-4 sm:grid-cols-2 lg:hidden">
+                        {clients.data.length === 0 ? (
+                            <div className="rounded-xl border bg-card py-10 text-center text-muted-foreground sm:col-span-2">
+                                No se encontraron clientes
                             </div>
-                        ))
-                    )}
-                </div>
-
-                {/* TABLA (escritorio) */}
-                <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm lg:block">
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="bg-slate-50 dark:bg-slate-900/50">
-                                <TableHead className="h-12 px-5">Cliente</TableHead>
-                                <TableHead className="h-12 px-5">Contacto</TableHead>
-                                <TableHead className="h-12 px-5">Estado</TableHead>
-                                <TableHead className="h-12 px-5 text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {clients.data.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={4} className="py-16 text-center">
-                                        <p className="font-medium">No se encontraron clientes</p>
-                                        <p className="mt-1 text-sm text-muted-foreground">Prueba con otra búsqueda o cambia el filtro de estado.</p>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                clients.data.map((client) => (
-                                    <TableRow
-                                        key={client.id}
-                                        className={client.is_active ? 'hover:bg-slate-50 dark:hover:bg-slate-900/30' : 'bg-slate-50/50 text-muted-foreground opacity-60'}
-                                    >
-                                        <TableCell className="px-5 py-4">
-                                            <div className="flex items-center gap-3">
-                                                {renderAvatar(client, 'sm')}
-                                                <div className="min-w-0">
-                                                    <Link href={`/clients/${client.id}`} className="block truncate font-medium text-foreground hover:underline">
-                                                        {client.name}
-                                                    </Link>
-                                                    <span className="font-mono text-xs text-muted-foreground">{client.rut}</span>
-                                                </div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="px-5 py-4">
-                                            <div className="text-sm">{client.email || <span className="text-muted-foreground">Sin email</span>}</div>
-                                            <div className="mt-0.5 text-xs text-muted-foreground">{client.phone || 'Sin teléfono'}</div>
-                                        </TableCell>
-                                        <TableCell className="px-5 py-4">{renderStatusBadge(client)}</TableCell>
-                                        <TableCell className="whitespace-nowrap px-5 py-4">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Link href={`/clients/${client.id}`}>
-                                                    <Button variant="outline" size="sm" className="h-9">
-                                                        <Eye className="mr-1 h-4 w-4" /> Ver
-                                                    </Button>
+                        ) : (
+                            clients.data.map((client) => (
+                                <div
+                                    key={client.id}
+                                    className={`flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm ${client.is_active ? '' : 'opacity-60'}`}
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            {renderAvatar(client)}
+                                            <div className="min-w-0">
+                                                <Link href={`/clients/${client.id}`} className="block truncate font-semibold hover:underline">
+                                                    {client.name}
                                                 </Link>
-                                                <RowMenu client={client} onToggle={() => handleToggle(client)} />
+                                                <span className="font-mono text-xs text-muted-foreground">{client.rut}</span>
                                             </div>
+                                        </div>
+                                        {renderStatusBadge(client)}
+                                    </div>
+
+                                    <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
+                                        <p className="flex items-center gap-2 text-muted-foreground">
+                                            <Mail className="h-4 w-4 shrink-0" />
+                                            <span className="truncate">{client.email || 'Sin email'}</span>
+                                        </p>
+                                        <p className="flex items-center gap-2 text-muted-foreground">
+                                            <Phone className="h-4 w-4 shrink-0" />
+                                            <span>{client.phone || 'Sin teléfono'}</span>
+                                        </p>
+                                    </div>
+
+                                    <div className="mt-auto flex items-center gap-2 border-t pt-4">
+                                        <Link href={`/clients/${client.id}`} className="flex-1">
+                                            <Button variant="outline" className="h-10 w-full">
+                                                <Eye className="mr-1.5 h-4 w-4" /> Ver detalle
+                                            </Button>
+                                        </Link>
+                                        <RowMenu client={client} onToggle={() => handleToggle(client)} large />
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+
+                    {/* TABLA (escritorio) */}
+                    <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm lg:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="bg-slate-50 dark:bg-slate-900/50">
+                                    <TableHead className="h-12 px-5">Cliente</TableHead>
+                                    <TableHead className="h-12 px-5">Contacto</TableHead>
+                                    <TableHead className="h-12 px-5">Estado</TableHead>
+                                    <TableHead className="h-12 px-5 text-right">Acciones</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {clients.data.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="py-16 text-center">
+                                            <p className="font-medium">No se encontraron clientes</p>
+                                            <p className="mt-1 text-sm text-muted-foreground">Prueba con otra búsqueda o cambia el filtro de estado.</p>
                                         </TableCell>
                                     </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
+                                ) : (
+                                    clients.data.map((client) => (
+                                        <TableRow
+                                            key={client.id}
+                                            className={client.is_active ? 'hover:bg-slate-50 dark:hover:bg-slate-900/30' : 'bg-slate-50/50 text-muted-foreground opacity-60'}
+                                        >
+                                            <TableCell className="px-5 py-4">
+                                                <div className="flex items-center gap-3">
+                                                    {renderAvatar(client, 'sm')}
+                                                    <div className="min-w-0">
+                                                        <Link href={`/clients/${client.id}`} className="block truncate font-medium text-foreground hover:underline">
+                                                            {client.name}
+                                                        </Link>
+                                                        <span className="font-mono text-xs text-muted-foreground">{client.rut}</span>
+                                                    </div>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="px-5 py-4">
+                                                <div className="text-sm">{client.email || <span className="text-muted-foreground">Sin email</span>}</div>
+                                                <div className="mt-0.5 text-xs text-muted-foreground">{client.phone || 'Sin teléfono'}</div>
+                                            </TableCell>
+                                            <TableCell className="px-5 py-4">{renderStatusBadge(client)}</TableCell>
+                                            <TableCell className="whitespace-nowrap px-5 py-4">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Link href={`/clients/${client.id}`}>
+                                                        <Button variant="outline" size="sm" className="h-9">
+                                                            <Eye className="mr-1 h-4 w-4" /> Ver
+                                                        </Button>
+                                                    </Link>
+                                                    <RowMenu client={client} onToggle={() => handleToggle(client)} />
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </div>
 
                 {/* Paginación */}

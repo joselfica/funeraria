@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -141,6 +142,8 @@ export default function VehiclesIndex({ vehicles, filters, counts }: Props) {
     const [type, setType] = useState(filters.type || '');
 
     const activeStatus = filters.status || '';
+
+    useDebouncedSearch('/vehicles', search, { type, status: activeStatus });
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -300,7 +303,14 @@ export default function VehiclesIndex({ vehicles, filters, counts }: Props) {
                     />
                     <select
                         value={type}
-                        onChange={(e) => setType(e.target.value)}
+                        onChange={(e) => {
+                            setType(e.target.value);
+                            router.get(
+                                '/vehicles',
+                                { search, type: e.target.value, status: activeStatus },
+                                { preserveState: true, preserveScroll: true, replace: true },
+                            );
+                        }}
                         className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm dark:bg-slate-950 sm:w-auto"
                     >
                         <option value="">Todos los tipos</option>
@@ -308,113 +318,113 @@ export default function VehiclesIndex({ vehicles, filters, counts }: Props) {
                         <option value="acompanamiento">Acompañamiento</option>
                         <option value="furgon">Furgón</option>
                     </select>
-                    <Button type="submit" variant="secondary" className="h-10 w-full sm:w-auto">
-                        Buscar
-                    </Button>
                 </form>
 
-                {/* TARJETAS (móvil y tablet) */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:hidden">
-                    {vehicles.data.length === 0 ? (
-                        <div className="rounded-xl border bg-card py-10 text-center text-muted-foreground sm:col-span-2">
-                            No hay vehículos para mostrar
-                        </div>
-                    ) : (
-                        vehicles.data.map((vehicle) => (
-                            <div
-                                key={vehicle.id}
-                                className={`flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm ${vehicle.is_active ? '' : 'opacity-60'}`}
-                            >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    {renderPlate(vehicle)}
-                                    {getStatusBadge(vehicle)}
-                                </div>
-
-                                {renderModel(vehicle)}
-
-                                <div className="grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/40">
-                                    <div className="space-y-1">
-                                        <p className="text-xs text-muted-foreground">Tipo</p>
-                                        <Badge variant="outline" className="flex w-fit items-center border-slate-300 bg-white text-slate-700">
-                                            {getTypeIcon(vehicle.type)} {vehicle.type_label}
-                                        </Badge>
-                                    </div>
-                                    <div className="space-y-1">
-                                        <p className="text-xs text-muted-foreground">Capacidad</p>
-                                        <p className="text-sm font-medium">{formatCapacity(vehicle.capacity)}</p>
-                                    </div>
-                                </div>
-
-                                {renderMaintenanceTag(vehicle)}
-
-                                <div className="mt-auto flex items-center gap-2 border-t pt-4">
-                                    <Link href={`/vehicles/${vehicle.id}`} className="flex-1">
-                                        <Button variant="outline" className="h-10 w-full">
-                                            <Eye className="mr-1.5 h-4 w-4" /> Ver detalle
-                                        </Button>
-                                    </Link>
-                                    <RowMenu vehicle={vehicle} onDelete={() => handleDelete(vehicle)} large />
-                                </div>
+                {/* Resultados: altura mínima para que la página no salte al filtrar */}
+                <div className="min-h-[60vh]">
+                    {/* TARJETAS (móvil y tablet) */}
+                    <div className="grid gap-4 sm:grid-cols-2 lg:hidden">
+                        {vehicles.data.length === 0 ? (
+                            <div className="rounded-xl border bg-card py-10 text-center text-muted-foreground sm:col-span-2">
+                                No hay vehículos para mostrar
                             </div>
-                        ))
-                    )}
-                </div>
+                        ) : (
+                            vehicles.data.map((vehicle) => (
+                                <div
+                                    key={vehicle.id}
+                                    className={`flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm ${vehicle.is_active ? '' : 'opacity-60'}`}
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        {renderPlate(vehicle)}
+                                        {getStatusBadge(vehicle)}
+                                    </div>
 
-                {/* TABLA (escritorio) */}
-                <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm lg:block">
-                    <Table>
-                        <TableHeader className="bg-muted/50">
-                            <TableRow>
-                                <TableHead className="h-12 px-5">Patente</TableHead>
-                                <TableHead className="h-12 px-5">Marca / Modelo</TableHead>
-                                <TableHead className="h-12 px-5">Tipo</TableHead>
-                                <TableHead className="h-12 px-5">Capacidad</TableHead>
-                                <TableHead className="h-12 px-5">Estado</TableHead>
-                                <TableHead className="h-12 px-5 text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {vehicles.data.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                                        No hay vehículos para mostrar
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                vehicles.data.map((vehicle) => (
-                                    <TableRow
-                                        key={vehicle.id}
-                                        className={`transition-colors hover:bg-muted/30 ${vehicle.is_active ? '' : 'bg-slate-50/50 opacity-60'}`}
-                                    >
-                                        <TableCell className="px-5 py-4">{renderPlate(vehicle)}</TableCell>
-                                        <TableCell className="px-5 py-4">{renderModel(vehicle)}</TableCell>
-                                        <TableCell className="px-5 py-4">
-                                            <Badge variant="outline" className="flex w-fit items-center border-slate-300 bg-slate-50 text-slate-700">
+                                    {renderModel(vehicle)}
+
+                                    <div className="grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/40">
+                                        <div className="space-y-1">
+                                            <p className="text-xs text-muted-foreground">Tipo</p>
+                                            <Badge variant="outline" className="flex w-fit items-center border-slate-300 bg-white text-slate-700">
                                                 {getTypeIcon(vehicle.type)} {vehicle.type_label}
                                             </Badge>
-                                        </TableCell>
-                                        <TableCell className="px-5 py-4 text-sm">{formatCapacity(vehicle.capacity)}</TableCell>
-                                        <TableCell className="px-5 py-4">
-                                            <div className="flex flex-col items-start gap-2">
-                                                {getStatusBadge(vehicle)}
-                                                {renderMaintenanceTag(vehicle)}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="whitespace-nowrap px-5 py-4">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Link href={`/vehicles/${vehicle.id}`}>
-                                                    <Button variant="outline" size="sm" className="h-9">
-                                                        <Eye className="mr-1 h-4 w-4" /> Ver
-                                                    </Button>
-                                                </Link>
-                                                <RowMenu vehicle={vehicle} onDelete={() => handleDelete(vehicle)} />
-                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <p className="text-xs text-muted-foreground">Capacidad</p>
+                                            <p className="text-sm font-medium">{formatCapacity(vehicle.capacity)}</p>
+                                        </div>
+                                    </div>
+
+                                    {renderMaintenanceTag(vehicle)}
+
+                                    <div className="mt-auto flex items-center gap-2 border-t pt-4">
+                                        <Link href={`/vehicles/${vehicle.id}`} className="flex-1">
+                                            <Button variant="outline" className="h-10 w-full">
+                                                <Eye className="mr-1.5 h-4 w-4" /> Ver detalle
+                                            </Button>
+                                        </Link>
+                                        <RowMenu vehicle={vehicle} onDelete={() => handleDelete(vehicle)} large />
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+
+                    {/* TABLA (escritorio) */}
+                    <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm lg:block">
+                        <Table>
+                            <TableHeader className="bg-muted/50">
+                                <TableRow>
+                                    <TableHead className="h-12 px-5">Patente</TableHead>
+                                    <TableHead className="h-12 px-5">Marca / Modelo</TableHead>
+                                    <TableHead className="h-12 px-5">Tipo</TableHead>
+                                    <TableHead className="h-12 px-5">Capacidad</TableHead>
+                                    <TableHead className="h-12 px-5">Estado</TableHead>
+                                    <TableHead className="h-12 px-5 text-right">Acciones</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {vehicles.data.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+                                            No hay vehículos para mostrar
                                         </TableCell>
                                     </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
+                                ) : (
+                                    vehicles.data.map((vehicle) => (
+                                        <TableRow
+                                            key={vehicle.id}
+                                            className={`transition-colors hover:bg-muted/30 ${vehicle.is_active ? '' : 'bg-slate-50/50 opacity-60'}`}
+                                        >
+                                            <TableCell className="px-5 py-4">{renderPlate(vehicle)}</TableCell>
+                                            <TableCell className="px-5 py-4">{renderModel(vehicle)}</TableCell>
+                                            <TableCell className="px-5 py-4">
+                                                <Badge variant="outline" className="flex w-fit items-center border-slate-300 bg-slate-50 text-slate-700">
+                                                    {getTypeIcon(vehicle.type)} {vehicle.type_label}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="px-5 py-4 text-sm">{formatCapacity(vehicle.capacity)}</TableCell>
+                                            <TableCell className="px-5 py-4">
+                                                <div className="flex flex-col items-start gap-2">
+                                                    {getStatusBadge(vehicle)}
+                                                    {renderMaintenanceTag(vehicle)}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="whitespace-nowrap px-5 py-4">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Link href={`/vehicles/${vehicle.id}`}>
+                                                        <Button variant="outline" size="sm" className="h-9">
+                                                            <Eye className="mr-1 h-4 w-4" /> Ver
+                                                        </Button>
+                                                    </Link>
+                                                    <RowMenu vehicle={vehicle} onDelete={() => handleDelete(vehicle)} />
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </div>
 
                 {vehicles.last_page > 1 && (

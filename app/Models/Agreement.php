@@ -108,7 +108,7 @@ class Agreement extends Model
      *
      *   Schema::table('services', function (Blueprint $table) {
      *       $table->foreignId('agreement_id')
-           *           ->nullable()
+     *           ->nullable()
      *           ->after('client_id')
      *           ->constrained('agreements')
      *           ->nullOnDelete();
@@ -135,5 +135,25 @@ class Agreement extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Búsqueda por nombre o persona de contacto (sin distinguir tildes),
+     * RUT o correo.
+     *
+     * Requiere la extensión `unaccent` de PostgreSQL.
+     *
+     * Uso: Agreement::search('jose')->get();
+     */
+    public function scopeSearch($query, string $term)
+    {
+        $term = trim($term);
+
+        return $query->where(function ($q) use ($term) {
+            $q->whereRaw('unaccent(name) ILIKE unaccent(?)', ["%{$term}%"])
+                ->orWhereRaw('unaccent(contact_person) ILIKE unaccent(?)', ["%{$term}%"])
+                ->orWhere('rut', 'ILIKE', "%{$term}%")
+                ->orWhere('email', 'ILIKE', "%{$term}%");
+        });
     }
 }

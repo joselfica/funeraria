@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Clock, Eye, FileText, Flower2, MoreVertical, Pencil, Plus, Receipt, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -137,6 +138,8 @@ export default function ServicesIndex({ services, filters, counts, total_due }: 
 
     const activeFilter: PaymentFilter =
         filters.payment_filter === 'pending' || filters.payment_filter === 'paid' ? filters.payment_filter : 'all';
+
+    useDebouncedSearch('/services', search, { payment_filter: activeFilter });
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -400,86 +403,86 @@ export default function ServicesIndex({ services, filters, counts, total_due }: 
                         onChange={(e) => setSearch(e.target.value)}
                         className="w-full bg-white dark:bg-slate-950 sm:max-w-md"
                     />
-                    <Button type="submit" variant="secondary" className="w-full sm:w-auto">
-                        Buscar
-                    </Button>
                 </form>
 
-                {/* VISTA MÓVIL */}
-                <div className="space-y-3 md:hidden">
-                    {services.data.length === 0 ? (
-                        <p className="rounded-lg border bg-card py-8 text-center text-muted-foreground">No hay servicios para mostrar</p>
-                    ) : (
-                        services.data.map((service) => (
-                            <div
-                                key={service.id}
-                                className={`space-y-3 rounded-xl border bg-card p-4 shadow-sm ${service.is_fully_paid ? 'opacity-60' : ''}`}
-                            >
-                                <div className="flex items-start justify-between gap-3">
-                                    {renderDate(service)}
-                                    <div className="flex flex-col items-end gap-1">
-                                        <span className="font-mono text-xs font-bold">{service.code}</span>
-                                        {getStatusBadge(service)}
+                {/* Resultados: altura mínima para que la página no salte al filtrar */}
+                <div className="min-h-[60vh]">
+                    {/* VISTA MÓVIL */}
+                    <div className="space-y-3 md:hidden">
+                        {services.data.length === 0 ? (
+                            <p className="rounded-lg border bg-card py-8 text-center text-muted-foreground">No hay servicios para mostrar</p>
+                        ) : (
+                            services.data.map((service) => (
+                                <div
+                                    key={service.id}
+                                    className={`space-y-3 rounded-xl border bg-card p-4 shadow-sm ${service.is_fully_paid ? 'opacity-60' : ''}`}
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        {renderDate(service)}
+                                        <div className="flex flex-col items-end gap-1">
+                                            <span className="font-mono text-xs font-bold">{service.code}</span>
+                                            {getStatusBadge(service)}
+                                        </div>
                                     </div>
+                                    <div>
+                                        <p className="font-medium text-slate-800 dark:text-slate-100">{service.client?.name || 'Sin cliente'}</p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {service.deceased?.full_name || 'Sin fallecido'} · {service.service_type_label || 'Sin tipo'}
+                                        </p>
+                                    </div>
+                                    <div>{renderDriver(service)}</div>
+                                    {renderPayment(service)}
+                                    <div className="border-t pt-3">{renderActions(service)}</div>
                                 </div>
-                                <div>
-                                    <p className="font-medium text-slate-800 dark:text-slate-100">{service.client?.name || 'Sin cliente'}</p>
-                                    <p className="text-sm text-muted-foreground">
-                                        {service.deceased?.full_name || 'Sin fallecido'} · {service.service_type_label || 'Sin tipo'}
-                                    </p>
-                                </div>
-                                <div>{renderDriver(service)}</div>
-                                {renderPayment(service)}
-                                <div className="border-t pt-3">{renderActions(service)}</div>
-                            </div>
-                        ))
-                    )}
-                </div>
+                            ))
+                        )}
+                    </div>
 
-                {/* VISTA DESKTOP */}
-                <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm md:block">
-                    <Table>
-                        <TableHeader className="bg-slate-50 dark:bg-slate-900/40">
-                            <TableRow>
-                                <TableHead>Programado</TableHead>
-                                <TableHead>Expediente</TableHead>
-                                <TableHead>Servicio y chofer</TableHead>
-                                <TableHead className="min-w-[200px]">Pago</TableHead>
-                                <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {services.data.length === 0 ? (
+                    {/* VISTA DESKTOP */}
+                    <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm md:block">
+                        <Table>
+                            <TableHeader className="bg-slate-50 dark:bg-slate-900/40">
                                 <TableRow>
-                                    <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                                        No hay servicios para mostrar
-                                    </TableCell>
+                                    <TableHead>Programado</TableHead>
+                                    <TableHead>Expediente</TableHead>
+                                    <TableHead>Servicio y chofer</TableHead>
+                                    <TableHead className="min-w-[200px]">Pago</TableHead>
+                                    <TableHead>Estado</TableHead>
+                                    <TableHead className="text-right">Acciones</TableHead>
                                 </TableRow>
-                            ) : (
-                                services.data.map((service) => (
-                                    <TableRow
-                                        key={service.id}
-                                        className={`hover:bg-slate-50 dark:hover:bg-slate-900/30 ${service.is_fully_paid ? 'bg-slate-50/50 opacity-60' : ''}`}
-                                    >
-                                        <TableCell>{renderDate(service)}</TableCell>
-                                        <TableCell>
-                                            <p className="font-mono text-xs text-muted-foreground">{service.code}</p>
-                                            <p className="font-medium">{service.client?.name || 'Sin cliente'}</p>
-                                            <p className="text-sm text-muted-foreground">{service.deceased?.full_name || 'Sin fallecido'}</p>
+                            </TableHeader>
+                            <TableBody>
+                                {services.data.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+                                            No hay servicios para mostrar
                                         </TableCell>
-                                        <TableCell>
-                                            <p className="mb-1 text-sm">{service.service_type_label || 'Sin tipo'}</p>
-                                            {renderDriver(service)}
-                                        </TableCell>
-                                        <TableCell>{renderPayment(service)}</TableCell>
-                                        <TableCell>{getStatusBadge(service)}</TableCell>
-                                        <TableCell className="whitespace-nowrap">{renderActions(service)}</TableCell>
                                     </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
+                                ) : (
+                                    services.data.map((service) => (
+                                        <TableRow
+                                            key={service.id}
+                                            className={`hover:bg-slate-50 dark:hover:bg-slate-900/30 ${service.is_fully_paid ? 'bg-slate-50/50 opacity-60' : ''}`}
+                                        >
+                                            <TableCell>{renderDate(service)}</TableCell>
+                                            <TableCell>
+                                                <p className="font-mono text-xs text-muted-foreground">{service.code}</p>
+                                                <p className="font-medium">{service.client?.name || 'Sin cliente'}</p>
+                                                <p className="text-sm text-muted-foreground">{service.deceased?.full_name || 'Sin fallecido'}</p>
+                                            </TableCell>
+                                            <TableCell>
+                                                <p className="mb-1 text-sm">{service.service_type_label || 'Sin tipo'}</p>
+                                                {renderDriver(service)}
+                                            </TableCell>
+                                            <TableCell>{renderPayment(service)}</TableCell>
+                                            <TableCell>{getStatusBadge(service)}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{renderActions(service)}</TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </div>
 
                 {services.last_page > 1 && (

@@ -58,12 +58,14 @@ class Client extends Model
     }
 
     /**
-     * Scope: búsqueda por nombre o RUT.
+     * Scope: búsqueda por nombre (sin distinguir tildes), RUT o email.
      */
     public function scopeSearch($query, string $term)
     {
+        $term = trim($term);
+
         return $query->where(function ($q) use ($term) {
-            $q->where('name', 'ILIKE', "%{$term}%")
+            $q->whereRaw('unaccent(name) ILIKE unaccent(?)', ["%{$term}%"])
                 ->orWhere('rut', 'ILIKE', "%{$term}%")
                 ->orWhere('email', 'ILIKE', "%{$term}%");
         });

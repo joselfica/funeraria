@@ -11,6 +11,7 @@ use App\Http\Controllers\EmployeeAbsenceController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PublicLandingController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\StaffController;
@@ -20,7 +21,16 @@ use Illuminate\Support\Facades\Route;
 // ─────────────────────────────────────────────────────────────
 // PÁGINA PÚBLICA
 // ─────────────────────────────────────────────────────────────
-Route::inertia('/', 'welcome')->name('home');
+Route::get('/', [PublicLandingController::class, 'index'])->name('home');
+
+// Endpoint público para encender una velita en un obituario.
+// El parámetro {deceased} coincide con la firma lightCandle(Deceased $deceased)
+// para que el route-model binding resuelva por id (el que envía welcome.tsx
+// con router.post(`/obituarios/${obituaryId}/velita`)).
+// Limitado a 15 peticiones por minuto para evitar abuso.
+Route::post('/obituarios/{deceased}/velita', [PublicLandingController::class, 'lightCandle'])
+    ->middleware('throttle:15,1')
+    ->name('obituarios.velita');
 
 // ─────────────────────────────────────────────────────────────
 // TODOS LOS USUARIOS LOGUEADOS

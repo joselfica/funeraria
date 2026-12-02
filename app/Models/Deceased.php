@@ -18,6 +18,8 @@ class Deceased extends Model
         'death_certificate_number', 'death_certificate_office', 'death_certificate_date',
         'cause_of_death', 'death_location', 'current_location',
         'cemetery', 'niche_location', 'notes',
+        // Campos de Obituario
+        'publish_obituary', 'obituary_until', 'funeral_info', 'epitaph', 'candles_count',
     ];
 
     protected $casts = [
@@ -26,6 +28,9 @@ class Deceased extends Model
         'death_certificate_date' => 'date',
         'death_time' => 'datetime:H:i',
         'is_active' => 'boolean',
+        'publish_obituary' => 'boolean',
+        'obituary_until' => 'datetime',
+        'candles_count' => 'integer',
         'cause_of_death' => 'encrypted', // 🔒 Encriptación automática
     ];
 
@@ -49,13 +54,40 @@ class Deceased extends Model
         return $this->hasMany(Service::class);
     }
 
+    /**
+     * Búsqueda insensible a tildes/mayúsculas y tolerante a formato de RUT.
+     * - Nombre: compara con `unaccent(...) ILIKE unaccent(...)`.
+     * - RUT: compara con y sin puntos/guiones (regexp_replace).
+     * - N° de certificado: comparación directa (ILIKE).
+     */
     public function scopeSearch($query, string $term)
     {
-        return $query->where(function ($q) use ($term) {
-            $q->where('full_name', 'ILIKE', "%{$term}%")
+        $term = trim($term);
+        $cleanRutTerm = preg_replace('/[^0-9kK]/', '', $term);
+
+        return $query->where(function ($q) use ($term, $cleanRutTerm) {
+            $q->whereRaw('unaccent(full_name) ILIKE unaccent(?)', ["%{$term}%"])
               ->orWhere('rut', 'ILIKE', "%{$term}%")
               ->orWhere('death_certificate_number', 'ILIKE', "%{$term}%");
+
+            if ($cleanRutTerm !== '') {
+                $q->orWhereRaw("regexp_replace(rut, '[^0-9kK]', '', 'g') ILIKE ?", ["%{$cleanRutTerm}%"]);
+            }
         });
+    }
+
+    /**
+     * Obituarios vigentes: publicados, activos y dentro del plazo
+     * de publicación (`obituary_until` nulo o futuro).
+     */
+    public function scopeObituaryPublished($query)
+    {
+        return $query->where('publish_obituary', true)
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->whereNull('obituary_until')
+                  ->orWhere('obituary_until', '>=', now());
+            });
     }
 
     // Accessor: edad al fallecer
