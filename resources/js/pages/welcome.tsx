@@ -20,7 +20,6 @@ import {
     Search,
     HeartHandshake,
     Award,
-    Building2,
     Calendar,
     Cross,
 } from 'lucide-react';
@@ -81,7 +80,16 @@ export interface ObituaryItem {
     candlesCount: number;
 }
 
+interface PublicBranch {
+    id: number;
+    name: string;
+    address: string;
+    phone: string | null;
+    email: string | null;
+}
+
 interface WelcomeProps {
+    branches?: PublicBranch[];
     catalogItems?: CatalogItem[];
     obituaries?: ObituaryItem[];
 }
@@ -187,6 +195,7 @@ const DEFAULT_CATALOG: CatalogItem[] = [
 export default function Welcome({
     catalogItems = DEFAULT_CATALOG,
     obituaries = [],
+    branches: branchList = [],
 }: WelcomeProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeBranch, setActiveBranch] = useState(0);
@@ -351,34 +360,17 @@ export default function Welcome({
         },
     ];
 
-    const branches = [
-        {
-            name: 'Casa Matriz — Manuel Montt',
-            address: 'Manuel Montt #1991, Temuco',
-            phone: '+56 45 212 3456',
-            rawPhone: '+56452123456',
-            email: 'contacto@funerariacristorey.cl',
-            badge: 'Atención 24 Horas',
-            hours: 'Abierto las 24 horas, todos los días del año',
-            features: 'Sala de exhibición · Guardia nocturna · Estacionamiento',
-            mapUrl: 'https://www.google.com/maps/search/?api=1&query=Manuel+Montt+1991,+Temuco,+Chile',
-            embedUrl:
-                'https://maps.google.com/maps?q=Manuel+Montt+1991,+Temuco,+Chile&t=&z=16&ie=UTF8&iwloc=&output=embed',
-        },
-        {
-            name: 'Sucursal — Blanco Encalada',
-            address: 'Calle Blanco #456, Temuco',
-            phone: '+56 45 265 4321',
-            rawPhone: '+56452654321',
-            email: 'sucursal2@funerariacristorey.cl',
-            badge: 'Salas de Atención',
-            hours: 'Lunes a Domingo: 08:30 – 21:00 hrs',
-            features: 'Salas privadas de atención familiar · Catálogo presencial',
-            mapUrl: 'https://www.google.com/maps/search/?api=1&query=Blanco+456,+Temuco,+Chile',
-            embedUrl:
-                'https://maps.google.com/maps?q=Blanco+456,+Temuco,+Chile&t=&z=16&ie=UTF8&iwloc=&output=embed',
-        },
-    ];
+    // Sucursales administradas desde el panel (/branches)
+    const branches = branchList.map((b) => {
+        const query = encodeURIComponent(`${b.address}, Chile`);
+
+        return {
+            ...b,
+            rawPhone: b.phone?.replace(/[^\d+]/g, ''),
+            mapUrl: `https://www.google.com/maps/search/?api=1&query=${query}`,
+            embedUrl: `https://maps.google.com/maps?q=${query}&z=16&output=embed`,
+        };
+    });
 
     const emergencySteps = [
         {
@@ -1317,8 +1309,7 @@ export default function Welcome({
                                 </h2>
                             </div>
                             <p className="text-neutral-600 text-xs sm:text-sm max-w-md">
-                                Visítanos en nuestras dos direcciones en Temuco o solicita atención a domicilio las 24
-                                horas.
+                                Visítanos en nuestras sucursales o solicita atención a domicilio las 24 horas.
                             </p>
                         </div>
 
@@ -1326,7 +1317,7 @@ export default function Welcome({
                         <div className="flex gap-2.5 mb-6 md:hidden">
                             {branches.map((b, idx) => (
                                 <button
-                                    key={idx}
+                                    key={b.id}
                                     onClick={() => setActiveBranch(idx)}
                                     className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors ${
                                         activeBranch === idx
@@ -1334,7 +1325,7 @@ export default function Welcome({
                                             : 'bg-[#FAF8F5] text-neutral-600 border border-stone-200'
                                     }`}
                                 >
-                                    {idx === 0 ? 'Casa Matriz' : 'Sucursal Blanco'}
+                                    {b.name}
                                 </button>
                             ))}
                         </div>
@@ -1342,7 +1333,7 @@ export default function Welcome({
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             {branches.map((branch, index) => (
                                 <div
-                                    key={index}
+                                    key={branch.id}
                                     className={`${
                                         activeBranch !== index ? 'hidden md:flex' : 'flex'
                                     } flex-col justify-between bg-[#FAF8F5] rounded-2xl overflow-hidden border border-stone-200 shadow-xs`}
@@ -1350,9 +1341,6 @@ export default function Welcome({
                                     <div className="p-6">
                                         <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-4 border-b border-stone-200/80">
                                             <div>
-                                                <span className="text-[11px] uppercase tracking-widest text-[#9B111E] font-bold">
-                                                    {branch.badge}
-                                                </span>
                                                 <h3
                                                     className="text-xl font-bold text-neutral-900 mt-0.5"
                                                     style={{ fontFamily: "'Cormorant Garamond', serif" }}
@@ -1375,10 +1363,11 @@ export default function Welcome({
                                                 <MapPin className="h-4 w-4 text-[#9B111E] shrink-0 mt-0.5" />
                                                 <div>
                                                     <p className="font-semibold text-neutral-900">{branch.address}</p>
-                                                    <p className="text-[11px] text-neutral-500">{branch.hours}</p>
+                                                    <p className="text-[11px] text-neutral-500">Consulta nuestros horarios de atención</p>
                                                 </div>
                                             </div>
                                             <div className="space-y-1.5">
+                                                {branch.phone && (
                                                 <div className="flex items-center gap-2">
                                                     <Phone className="h-4 w-4 text-[#9B111E] shrink-0" />
                                                     <a
@@ -1388,6 +1377,8 @@ export default function Welcome({
                                                         {branch.phone}
                                                     </a>
                                                 </div>
+                                                )}
+                                                {branch.email && (
                                                 <div className="flex items-center gap-2">
                                                     <Mail className="h-4 w-4 text-[#9B111E] shrink-0" />
                                                     <a
@@ -1397,11 +1388,8 @@ export default function Welcome({
                                                         {branch.email}
                                                     </a>
                                                 </div>
+                                                )}
                                             </div>
-                                        </div>
-                                        <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-stone-200/60 text-[11px] text-neutral-500">
-                                            <Building2 className="h-3.5 w-3.5 text-[#B48A3E] shrink-0" />
-                                            <span>{branch.features}</span>
                                         </div>
                                     </div>
 

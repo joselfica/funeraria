@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Deceased;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -41,6 +42,10 @@ class PublicLandingController extends Controller
 
         return Inertia::render('welcome', [
             'obituaries' => $obituaries,
+            // Solo sucursales activas y solo los campos que se muestran al público
+            'branches' => Branch::active()
+                ->orderBy('id')
+                ->get(['id', 'name', 'address', 'phone', 'email']),
         ]);
     }
 
