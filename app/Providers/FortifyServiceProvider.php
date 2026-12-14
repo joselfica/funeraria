@@ -33,9 +33,7 @@ use Laravel\Fortify\Fortify;
  *     antes de verificar credenciales (`Attempting`) como durante el flujo
  *     personalizado `Fortify::authenticateUsing()`.
  *  4. Define los limitadores de tasa (`RateLimiter`) contra fuerza bruta:
- *     - Limitador `login`: 3 intentos por minuto por combinación correo+IP para
- *       usuarios operativos, y `Limit::none()` (sin bloqueo por tasa) para
- *       usuarios con rol `Administrador`.
+ *     - Limitador `login`: 3 intentos por minuto por combinación correo+IP.
  *     - Limitador `two-factor`: 5 intentos por minuto por sesión en desafío 2FA.
  *     - Limitador `passkeys`: 10 intentos por minuto en autenticación WebAuthn.
  */
@@ -158,8 +156,6 @@ class FortifyServiceProvider extends ServiceProvider
      * Alineado con `HandleLoginAttempts`:
      *  - El límite general de `login` es de 3 intentos por minuto por clave
      *    `correo|ip`, sincronizado con el bloqueo permanente al 3.er fallo.
-     *  - Si el correo pertenece a un usuario con rol `Administrador`, se
-     *    retorna `Limit::none()` para evitar bloqueo temporal por caché.
      */
     private function configureRateLimiting(): void
     {
@@ -169,14 +165,6 @@ class FortifyServiceProvider extends ServiceProvider
 
         RateLimiter::for('login', function (Request $request) {
             $email = Str::lower(trim((string) $request->input(Fortify::username(), '')));
-            $user = $email !== ''
-                ? User::whereRaw('LOWER(email) = ?', [$email])->first()
-                : null;
-
-            // Exención de rate-limit para el rol Administrador
-            if ($user && $user->hasRole('Administrador')) {
-                return Limit::none();
-            }
 
             $throttleKey = Str::transliterate($email.'|'.$request->ip());
 
